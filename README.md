@@ -1,4 +1,4 @@
-# Forma Resume Studio
+# Resume-Builder
 
 A full-stack MERN resume builder with a shared workspace, saved resume versions, a live preview, and job-description keyword matching. No sign-in or sign-up is required.
 
