@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine, ArrowRight, BadgeCheck, BriefcaseBusiness, Check, CheckCircle2,
-  FilePlus2, FileText, GraduationCap, LayoutDashboard, LoaderCircle, Menu, PencilLine,
+  FilePlus2, FileText, FileUp, GraduationCap, LayoutDashboard, LoaderCircle, Menu, PencilLine,
   Plus, Printer, Rocket, Search, ShieldCheck, Sparkles, Target, Trash2, UserRound, X, Zap
 } from "lucide-react";
 import { api, newResume } from "./api.js";
+import { extractResumeDetails } from "./resumeImport.js";
 
 const EMPTY_EXPERIENCE = () => ({ role: "", company: "", dates: "", location: "", description: "" });
 const EMPTY_EDUCATION = () => ({ degree: "", school: "", dates: "", location: "" });
@@ -149,8 +150,10 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [search, setSearch] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
   const draftRef = useRef(null);
   const activeIdRef = useRef(null);
+  const importInputRef = useRef(null);
   const revisionRef = useRef(0);
   const saveQueuedRef = useRef(false);
   const savePromiseRef = useRef(null);
@@ -336,6 +339,40 @@ export default function App() {
     notify("Resume data exported.");
   }, [draft, notify]);
 
+  const importPdf = useCallback(async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const importRevision = revisionRef.current;
+    setImporting(true);
+    try {
+      const details = await extractResumeDetails(file);
+      const hasUnsavedChanges = saveStatus !== "saved" || revisionRef.current !== importRevision;
+      if (draftRef.current && hasUnsavedChanges && !(await saveDraft())) return;
+      const payload = {
+        ...newResume(),
+        ...details,
+        profile: { ...newResume().profile, ...details.profile }
+      };
+      const { resume } = await api("/api/resumes", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      setResumes((current) => [resume, ...current]);
+      openResume(resume);
+      notify("PDF details imported. Review the extracted fields before using your resume.");
+    } catch (error) {
+      notify(error.message || "PDF resume could not be imported.");
+    } finally {
+      setImporting(false);
+    }
+  }, [notify, openResume, saveDraft, saveStatus]);
+
+  const exportPdf = useCallback(() => {
+    if (draft) window.print();
+  }, [draft]);
+
   const strength = useMemo(() => getStrength(draft), [draft]);
   const filteredResumes = resumes.filter((resume) => (resume.profile?.name || "Untitled resume").toLowerCase().includes(search.toLowerCase()));
 
@@ -343,6 +380,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <input ref={importInputRef} className="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Import a PDF resume" onChange={(event) => void importPdf(event)} />
       <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
         <a className="brand" href="#" aria-label="Forma home"><span className="brand-mark"><PencilLine size={18} strokeWidth={2.2} /></span><span>forma<span className="brand-period">.</span></span></a>
         <div className="sidebar-workspace"><span className="workspace-label">WORKSPACE</span><span className="workspace-pill"><span className="workspace-avatar">F</span><span className="workspace-email">Shared workspace</span></span></div>
@@ -384,7 +422,9 @@ export default function App() {
           <section className="welcome-row">
             <div><p className="eyebrow"><Sparkles size={13} /> YOUR NEXT CHAPTER STARTS HERE</p><h1>{draft ? "Resume studio" : "A little space for what’s next."}</h1><p className="page-subtitle">{draft ? "Shape your story, tailor it to the role, and make it yours." : "Your experience has a story. Let’s make it easy to see."}</p></div>
             <div className="welcome-actions">
+              <button className="button button-secondary" type="button" onClick={() => importInputRef.current?.click()} disabled={importing}><FileUp size={16} />{importing ? "Importing…" : "Import PDF"}</button>
               {draft && <button className="button button-secondary" type="button" onClick={exportJson}><ArrowDownToLine size={16} />Export data</button>}
+              {draft && <button className="button button-secondary" type="button" onClick={exportPdf}><Printer size={16} />Save as PDF</button>}
               <button className="button button-dark" type="button" onClick={() => void createResume()}><Plus size={17} />New resume</button>
             </div>
           </section>
@@ -486,7 +526,7 @@ export default function App() {
                   <select id="resume-template" value={draft.template} onChange={(event) => updateDraft((current) => ({ ...current, template: event.target.value }))}>
                     <option value="modern">Modern</option><option value="classic">Classic</option><option value="minimal">Minimal</option>
                   </select>
-                  <button className="icon-button preview-print" type="button" title="Print or save as PDF" aria-label="Print or save as PDF" onClick={() => window.print()}><Printer size={16} /></button>
+                  <button className="icon-button preview-print" type="button" title="Print or save as PDF" aria-label="Print or save as PDF" onClick={exportPdf}><Printer size={16} /></button>
                 </div>
               </div>
               <div className="preview-paper-wrap"><ResumePreview resume={draft} /></div>

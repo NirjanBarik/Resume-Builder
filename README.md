@@ -43,6 +43,8 @@ In PowerShell, set the environment variable with `$env:NODE_ENV = "production"` 
 
 Resume records are shared in the configured MongoDB database and there are no user accounts or per-user access controls. Job matching runs in the app server and reports overlapping keywords; it is a guidance tool, not an external AI service or an employment guarantee.
 
+Importing a PDF extracts selectable text in the browser and makes a new editable resume; scanned PDFs require OCR and extracted fields should be reviewed. Use **Save as PDF** to open the browser print dialog and choose its PDF destination.
+
 Run the focused checks with `npm test` and create the frontend production bundle with `npm run build`.
 
 ## Split deployment: Vercel frontend + Render API + MongoDB Atlas
